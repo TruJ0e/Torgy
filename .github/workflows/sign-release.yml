@@ -1,0 +1,70 @@
+name: sign-release
+
+# Manual-release signing: download installer artifacts from given runs,
+# sign the Windows installers with the updater secret (never leaves CI),
+# and upload only the .sig files + latest.json as an artifact.
+# Used while RELEASE_PAT is absent so the tag release workflow cannot publish.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version, e.g. 0.6.4-beta'
+        required: true
+      windows_run_id:
+        description: 'windows-installer run id'
+        required: true
+      macos_run_id:
+        description: 'macos-installer run id'
+        required: true
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  sign:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Download artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download "${{ inputs.windows_run_id }}" --name torgy-windows-update --dir ./artifacts/windows
+          gh run download "${{ inputs.macos_run_id }}" --name trucalenzer-macos-update --dir ./artifacts/macos
+          find ./artifacts -type f | sort
+      - name: Sign Windows installers
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: |
+          pip install --quiet minisign
+          mkdir -p ./signed
+          VERSION="${{ inputs.version }}"
+          cp "$(find ./artifacts/windows -name "TruCalenZer_${VERSION}_x64-setup.exe" | head -1)" ./signed/
+          cp "$(find ./artifacts/windows -name "TruCalenZer_Machine_Agent_${VERSION}_x64-setup.exe" | head -1)" ./signed/
+          cp "$(find ./artifacts/macos -name "TruCalenZer_${VERSION}_aarch64.dmg" | head -1)" ./signed/
+          umask 077
+          echo "$TAURI_SIGNING_PRIVATE_KEY" > /tmp/updater-key
+          python3 -c "
+          import json, base64
+          conf = json.load(open('./src-tauri/tauri.conf.json'))
+          pub = conf['plugins']['updater']['pubkey']
+          open('/tmp/updater-key.pub','w').write(base64.b64decode(pub).decode('ascii'))
+          "
+          for f in ./signed/*.exe; do
+            python3 ./scripts/sign-tauri-update.py "$f" --private-key /tmp/updater-key --public-key /tmp/updater-key.pub
+          done
+          shred -u /tmp/updater-key /tmp/updater-key.pub 2>/dev/null || rm -f /tmp/updater-key /tmp/updater-key.pub
+          python3 ./scripts/generate-latest-json.py "$VERSION" ./signed > ./signed/latest.json
+          cat ./signed/latest.json
+          sha256sum ./signed/*
+      - name: Upload signatures
+        uses: actions/upload-artifact@v7
+        with:
+          name: trucalenzer-signatures
+          path: |
+            signed/*.sig
+            signed/latest.json
+          if-no-files-found: error
+          retention-days: 14
