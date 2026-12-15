@@ -104,7 +104,7 @@ jobs:
           # The private key signs; the app verifies with the embedded public key.
           # Key material never leaves this step: written to a temp file with
           # 0600 perms, used once, deleted immediately after.
-          pip install --quiet minisign
+          pip install --quiet py-minisign
           mkdir -p ./signed
           VERSION="${{ steps.ver.outputs.version }}"
           # Windows NSIS installer

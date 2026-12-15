@@ -38,7 +38,7 @@ jobs:
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
         run: |
-          pip install --quiet minisign
+          pip install --quiet py-minisign
           mkdir -p ./signed
           VERSION="${{ inputs.version }}"
           cp "$(find ./artifacts/windows -name "TruCalenZer_${VERSION}_x64-setup.exe" | head -1)" ./signed/
