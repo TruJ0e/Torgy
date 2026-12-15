@@ -50,7 +50,7 @@ jobs:
           import json, base64
           conf = json.load(open('./src-tauri/tauri.conf.json'))
           pub = conf['plugins']['updater']['pubkey']
-          open('/tmp/updater-key.pub','w').write(base64.b64decode(pub).decode('ascii'))
+          open('/tmp/updater-key.pub','w').write(pub)
           "
           for f in ./signed/*.exe; do
             python3 ./scripts/sign-tauri-update.py "$f" --private-key /tmp/updater-key --public-key /tmp/updater-key.pub

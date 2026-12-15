@@ -125,7 +125,7 @@ jobs:
           import json, base64
           conf = json.load(open('./torgy/src-tauri/tauri.conf.json'))
           pub = conf['plugins']['updater']['pubkey']
-          open('/tmp/updater-key.pub','w').write(base64.b64decode(pub).decode('ascii'))
+          open('/tmp/updater-key.pub','w').write(pub)
           "
           # Sign each binary; .sig files sit alongside
           for f in ./signed/*.exe ./signed/*.dmg; do
