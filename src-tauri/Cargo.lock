@@ -4377,7 +4377,7 @@ dependencies = [
 
 [[package]]
 name = "trucalenzer"
-version = "0.6.4-beta"
+version = "0.6.5-beta"
 dependencies = [
  "base64 0.23.1",
  "chacha20poly1305",
