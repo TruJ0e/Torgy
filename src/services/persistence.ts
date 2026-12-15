@@ -1,5 +1,5 @@
 import { invoke } from '@tauri-apps/api/core';
-import { createInitialSnapshot } from '../data/mock';
+import { createInitialSnapshot, DEFAULT_COPILOT_URL } from '../data/mock';
 import { normalizeAppearanceSettings } from '../lib/appearance';
 import type { AppSnapshot, DeploymentDefaults, RuntimeInfo } from '../types';
 
@@ -8,6 +8,17 @@ function isTauriRuntime() {
 }
 
 const DEV_KEY = 'torgy-development-state-v2';
+
+// Saved settings win: an explicit copilotEnabled=false stays off. Only fill
+// what is absent — enabled defaults on, and an empty/missing approved URL
+// gets the campus default so fresh installs need no manual Settings step.
+function normalizeCopilotSettings<T extends Record<string, unknown>>(settings: T): T {
+  return {
+    ...settings,
+    copilotEnabled: typeof settings.copilotEnabled === 'boolean' ? settings.copilotEnabled : true,
+    copilotUrl: typeof settings.copilotUrl === 'string' && settings.copilotUrl.trim() ? settings.copilotUrl : DEFAULT_COPILOT_URL,
+  };
+}
 
 export function migrateSnapshot(value: unknown): AppSnapshot | null {
   if (!value || typeof value !== 'object') return null;
@@ -22,7 +33,7 @@ export function migrateSnapshot(value: unknown): AppSnapshot | null {
       duplicateReviews: Array.isArray(candidate.duplicateReviews) ? candidate.duplicateReviews : [],
       sync: { ...base.sync, ...(candidate.sync ?? {}) },
       outlook: { ...base.outlook, ...(candidate.outlook ?? {}) },
-      settings: { ...base.settings, ...(candidate.settings ?? {}), ...normalizeAppearanceSettings(candidate.settings) },
+      settings: normalizeCopilotSettings({ ...base.settings, ...(candidate.settings ?? {}), ...normalizeAppearanceSettings(candidate.settings) }),
       students: (candidate.students ?? []).map((student) => ({
         ...student,
         canvasUserId: student.canvasUserId ?? null,
@@ -53,7 +64,7 @@ export function migrateSnapshot(value: unknown): AppSnapshot | null {
       syncQueue: Array.isArray(old.syncQueue) ? old.syncQueue : [],
       nextSyncSequence: Number(old.nextSyncSequence ?? 1),
       outlook: { ...base.outlook, ...(old.outlook ?? {}) },
-      settings: { ...base.settings, ...(old.settings ?? {}), ...normalizeAppearanceSettings(old.settings), firstRunComplete: true },
+      settings: { ...normalizeCopilotSettings({ ...base.settings, ...(old.settings ?? {}), ...normalizeAppearanceSettings(old.settings) }), firstRunComplete: true },
       updatedAt: typeof old.updatedAt === 'string' ? old.updatedAt : new Date().toISOString(),
     };
   }
@@ -93,7 +104,7 @@ export async function getRuntimeInfo(): Promise<RuntimeInfo> {
 
 export async function getDeploymentDefaults(): Promise<DeploymentDefaults> {
   if (isTauriRuntime()) return invoke<DeploymentDefaults>('deployment_defaults');
-  return { copilotUrl: '', outlookTenantId: '', outlookClientId: '', syncSharePath: '', canvasBaseUrl: '' };
+  return { copilotUrl: DEFAULT_COPILOT_URL, outlookTenantId: '', outlookClientId: '', syncSharePath: '', canvasBaseUrl: '' };
 }
 
 export async function exportBackupJson(snapshot: AppSnapshot): Promise<string> {

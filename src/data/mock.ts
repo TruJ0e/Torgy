@@ -3,6 +3,10 @@ import { DEFAULT_APPEARANCE_SETTINGS } from '../lib/appearance';
 
 const now = new Date().toISOString();
 
+// Campus default: Copilot is on out of the box; each device only needs the
+// one Microsoft sign-in inside the embedded Copilot window.
+export const DEFAULT_COPILOT_URL = 'https://copilot.microsoft.com';
+
 export const demoStudents: Student[] = [
   { id: 'student-a', displayName: 'Student A', initials: 'SA', canvasUserId: null, syncState: 'synced', pairingState: 'paired', mailboxId: 'mbx-demo-a', peerPublicKey: null, lastSyncAt: now },
   { id: 'student-b', displayName: 'Student B', initials: 'SB', canvasUserId: null, syncState: 'pending', pairingState: 'unpaired', mailboxId: 'mbx-demo-b', peerPublicKey: null, lastSyncAt: null },
@@ -52,7 +56,7 @@ export function createInitialSnapshot(): AppSnapshot {
     settings: {
       firstRunComplete: false,
       role: 'coordinator', coordinatorLabel: 'Academic Coordinator', selectedStudentId: 'all',
-      copilotEnabled: false, copilotUrl: '', gptEnabled: false,
+      copilotEnabled: true, copilotUrl: DEFAULT_COPILOT_URL, gptEnabled: false,
       outlookEnabled: false, outlookTenantId: '', outlookClientId: '', outlookAutoSyncSeconds: 60,
       syncEnabled: false, syncTransportMode: 'disabled', syncSharePath: '', syncAutoSeconds: 20,
       academicImportMode: 'manual', canvasBaseUrl: '',
