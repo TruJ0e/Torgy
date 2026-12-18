@@ -25,6 +25,16 @@ export interface InfoDumpService {
  * university-approved Copilot bridge after its WebView/browser DOM is validated.
  */
 
+/**
+ * What the Info Dump box should contain after an organize of `submitted`
+ * succeeds, given the box's `current` contents at that moment.
+ */
+export function dumpAfterOrganize(current: string, submitted: string): string {
+  void current;
+  void submitted;
+  return '';
+}
+
 const WEEKDAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
 
 function isoDay(offset: number): string {
