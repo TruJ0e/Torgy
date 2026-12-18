@@ -15,6 +15,35 @@ describe('Info Dump organize clears only what was submitted', () => {
   it('keeps the whole box when it was edited (not just appended) during organize', () => {
     expect(dumpAfterOrganize('Chem quiz Thursday', 'Chem quiz Friday')).toBe('Chem quiz Thursday');
   });
+
+  it('never drops a typed separator when typing continues mid-token (decimal)', () => {
+    expect(dumpAfterOrganize('Study 1.5 hours', 'Study 1')).toBe('Study 1.5 hours');
+  });
+
+  it('never drops a typed separator when typing continues mid-token (URL)', () => {
+    const submitted = 'Syllabus at canvas.example';
+    const current = 'Syllabus at canvas.example.com/syllabus';
+    expect(dumpAfterOrganize(current, submitted)).toBe(current);
+  });
+
+  it('strips the organized prefix at a separator-plus-whitespace boundary', () => {
+    expect(dumpAfterOrganize('Chem quiz Friday; Email advisor', 'Chem quiz Friday')).toBe('Email advisor');
+    expect(dumpAfterOrganize('Chem quiz Friday Email advisor', 'Chem quiz Friday')).toBe('Email advisor');
+    expect(dumpAfterOrganize('Chem quiz Friday\nEmail advisor', 'Chem quiz Friday')).toBe('Email advisor');
+  });
+
+  it('keeps characters after the boundary verbatim, including leading punctuation', () => {
+    expect(dumpAfterOrganize('Chem quiz Friday. .5 hours of review', 'Chem quiz Friday')).toBe('.5 hours of review');
+  });
+
+  it('keeps the whole box when only a trailing separator was typed', () => {
+    expect(dumpAfterOrganize('Chem quiz Friday.', 'Chem quiz Friday')).toBe('Chem quiz Friday.');
+    expect(dumpAfterOrganize('Chem quiz Friday. ', 'Chem quiz Friday')).toBe('Chem quiz Friday. ');
+  });
+
+  it('clears the box when only whitespace was typed after the snapshot', () => {
+    expect(dumpAfterOrganize('Chem quiz Friday  ', 'Chem quiz Friday')).toBe('');
+  });
 });
 
 describe('Development fallback organizer keeps every fragment', () => {
