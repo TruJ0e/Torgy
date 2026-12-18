@@ -30,9 +30,13 @@ export interface InfoDumpService {
  * succeeds, given the box's `current` contents at that moment.
  */
 export function dumpAfterOrganize(current: string, submitted: string): string {
-  void current;
-  void submitted;
-  return '';
+  // Organize is async; the person may keep typing while it is in flight.
+  // Only the submitted snapshot was organized, so only it may be removed.
+  if (current === submitted) return '';
+  // Text appended after the snapshot: drop the organized prefix and its joining punctuation.
+  if (current.startsWith(submitted)) return current.slice(submitted.length).replace(/^[\s.;,]+/, '');
+  // Box edited mid-flight (not just appended): never guess, keep everything.
+  return current;
 }
 
 const WEEKDAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
@@ -66,8 +70,7 @@ export class DevelopmentInfoDumpService implements InfoDumpService {
     const fragments = cleaned
       .split(/(?:\.|\n|;|\band then\b|\balso\b)/i)
       .map((x) => x.trim())
-      .filter(Boolean)
-      .slice(0, 6);
+      .filter(Boolean);
 
     return {
       provider: 'development-fallback',
