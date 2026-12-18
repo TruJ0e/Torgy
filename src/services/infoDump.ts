@@ -33,8 +33,18 @@ export function dumpAfterOrganize(current: string, submitted: string): string {
   // Organize is async; the person may keep typing while it is in flight.
   // Only the submitted snapshot was organized, so only it may be removed.
   if (current === submitted) return '';
-  // Text appended after the snapshot: drop the organized prefix and its joining punctuation.
-  if (current.startsWith(submitted)) return current.slice(submitted.length).replace(/^[\s.;,]+/, '');
+  if (current.startsWith(submitted)) {
+    const rest = current.slice(submitted.length);
+    // Only whitespace typed after the snapshot: nothing new to keep.
+    if (rest.trim() === '') return '';
+    // Text appended after the snapshot: drop the organized prefix only at a
+    // separator-plus-whitespace boundary ("Friday. Email" -> "Email"). Anything
+    // after that boundary is kept verbatim.
+    const boundary = rest.match(/^[\s.;,]*\s/);
+    if (boundary && rest.length > boundary[0].length) return rest.slice(boundary[0].length);
+    // Mid-token continuation ("Study 1" -> "Study 1.5 hours") or a bare trailing
+    // separator: keep the whole box. Re-showing organized text is safe; losing typed characters is not.
+  }
   // Box edited mid-flight (not just appended): never guess, keep everything.
   return current;
 }
