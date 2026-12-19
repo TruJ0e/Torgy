@@ -25,6 +25,30 @@ export interface InfoDumpService {
  * university-approved Copilot bridge after its WebView/browser DOM is validated.
  */
 
+/**
+ * What the Info Dump box should contain after an organize of `submitted`
+ * succeeds, given the box's `current` contents at that moment.
+ */
+export function dumpAfterOrganize(current: string, submitted: string): string {
+  // Organize is async; the person may keep typing while it is in flight.
+  // Only the submitted snapshot was organized, so only it may be removed.
+  if (current === submitted) return '';
+  if (current.startsWith(submitted)) {
+    const rest = current.slice(submitted.length);
+    // Only whitespace typed after the snapshot: nothing new to keep.
+    if (rest.trim() === '') return '';
+    // Text appended after the snapshot: drop the organized prefix only at a
+    // separator-plus-whitespace boundary ("Friday. Email" -> "Email"). Anything
+    // after that boundary is kept verbatim.
+    const boundary = rest.match(/^[\s.;,]*\s/);
+    if (boundary && rest.length > boundary[0].length) return rest.slice(boundary[0].length);
+    // Mid-token continuation ("Study 1" -> "Study 1.5 hours") or a bare trailing
+    // separator: keep the whole box. Re-showing organized text is safe; losing typed characters is not.
+  }
+  // Box edited mid-flight (not just appended): never guess, keep everything.
+  return current;
+}
+
 const WEEKDAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
 
 function isoDay(offset: number): string {
@@ -56,8 +80,7 @@ export class DevelopmentInfoDumpService implements InfoDumpService {
     const fragments = cleaned
       .split(/(?:\.|\n|;|\band then\b|\balso\b)/i)
       .map((x) => x.trim())
-      .filter(Boolean)
-      .slice(0, 6);
+      .filter(Boolean);
 
     return {
       provider: 'development-fallback',
