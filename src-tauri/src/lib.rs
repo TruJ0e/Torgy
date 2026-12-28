@@ -587,6 +587,16 @@ async fn canvas_fetch_assignments(
         .map_err(|e| format!("Canvas sync worker failed: {e}"))?
 }
 
+#[tauri::command]
+fn restart_app(app: AppHandle) {
+    // The updater installer exits the app itself on Windows. On macOS and
+    // Linux the bundle is replaced in place, so relaunch explicitly.
+    #[cfg(not(target_os = "windows"))]
+    app.restart();
+    #[cfg(target_os = "windows")]
+    let _ = app;
+}
+
 pub fn run_machine_agent() -> Result<(), String> {
     sync::run_agent()
 }
@@ -604,6 +614,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             runtime_info,
+            restart_app,
             deployment_defaults,
             load_snapshot,
             save_snapshot,

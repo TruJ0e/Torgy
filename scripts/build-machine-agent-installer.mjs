@@ -24,10 +24,32 @@ const args = [
   nsisPath(script),
 ];
 
+// Tauri's bundler caches its downloaded NSIS under
+// %LOCALAPPDATA%\tauri\NSIS-<version> (older CLIs used plain NSIS), so
+// search that cache recursively instead of hard-coding one folder name.
+function findMakensisInTauriCache() {
+  if (process.platform !== 'win32' || !process.env.LOCALAPPDATA) return [];
+  const cache = path.join(process.env.LOCALAPPDATA, 'tauri');
+  const found = [];
+  const walk = (dir, depth) => {
+    if (depth > 3) return;
+    let entries;
+    try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch { return; }
+    for (const entry of entries) {
+      const full = path.join(dir, entry.name);
+      if (entry.isFile() && entry.name.toLowerCase() === 'makensis.exe') found.push(full);
+      else if (entry.isDirectory()) walk(full, depth + 1);
+    }
+  };
+  walk(cache, 0);
+  // Prefer the shallowest match (the toolchain root over nested copies).
+  return found.sort((a, b) => a.split(path.sep).length - b.split(path.sep).length);
+}
+
 const candidates = process.platform === 'win32'
   ? [
-      process.env.LOCALAPPDATA && path.join(process.env.LOCALAPPDATA, 'tauri', 'NSIS', 'makensis.exe'),
-      process.env.LOCALAPPDATA && path.join(process.env.LOCALAPPDATA, 'tauri', 'NSIS', 'Bin', 'makensis.exe'),
+      process.env.NSIS_PATH && path.join(process.env.NSIS_PATH, 'makensis.exe'),
+      ...findMakensisInTauriCache(),
       process.env['ProgramFiles(x86)'] && path.join(process.env['ProgramFiles(x86)'], 'NSIS', 'makensis.exe'),
       process.env.ProgramFiles && path.join(process.env.ProgramFiles, 'NSIS', 'makensis.exe'),
       'makensis.exe',

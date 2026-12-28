@@ -33,18 +33,24 @@ def main() -> None:
             "url": f"{base}/{win_exe.name}",
         }
 
-    # macOS aarch64 DMG (Tauri updater uses the .app.tar.gz, but we ship DMG
-    # for manual download; include for completeness)
-    mac_dmg = signed_dir / f"TruCalenZer_{version}_aarch64.dmg"
-    mac_sig = Path(str(mac_dmg) + ".sig")
-    if mac_dmg.exists() and mac_sig.exists():
+    # macOS aarch64 updater bundle. Tauri's updater installs the
+    # .app.tar.gz; the .dmg is only for first-time manual download and
+    # must never be the updater URL.
+    mac_tar = signed_dir / f"TruCalenZer_{version}_aarch64.app.tar.gz"
+    mac_sig = Path(str(mac_tar) + ".sig")
+    if mac_tar.exists() and mac_sig.exists():
         platforms["darwin-aarch64"] = {
             "signature": mac_sig.read_text("ascii").strip(),
-            "url": f"{base}/{mac_dmg.name}",
+            "url": f"{base}/{mac_tar.name}",
         }
 
-    if not platforms:
-        raise SystemExit("No signed artifacts found; refusing to emit latest.json")
+    # A release missing either desktop platform is incomplete; fail loud
+    # instead of silently shipping a Windows-only updater feed again.
+    missing = {"windows-x86_64", "darwin-aarch64"} - platforms.keys()
+    if missing:
+        raise SystemExit(
+            "Missing signed updater artifacts for: " + ", ".join(sorted(missing))
+        )
 
     doc = {
         "version": version,

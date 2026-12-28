@@ -107,17 +107,15 @@ jobs:
           pip install --quiet py-minisign
           mkdir -p ./signed
           VERSION="${{ steps.ver.outputs.version }}"
-          # Windows NSIS installer
-          WIN_EXE=$(ls ./artifacts/windows/*-setup.exe | head -1)
-          cp "$WIN_EXE" "./signed/TruCalenZer_${VERSION}_x64-setup.exe"
-          # Machine agent (if present in artifacts)
-          AGENT=$(ls ./artifacts/windows/*agent*.exe 2>/dev/null | head -1 || true)
-          if [ -n "$AGENT" ]; then
-            cp "$AGENT" "./signed/TruCalenZer_Machine_Agent_${VERSION}_x64-setup.exe"
-          fi
-          # macOS DMG
-          DMG=$(ls ./artifacts/macos/*.dmg | head -1)
-          cp "$DMG" "./signed/TruCalenZer_${VERSION}_aarch64.dmg"
+          # Artifacts keep their bundle subfolders (bundle/nsis, bundle/dmg,
+          # bundle/macos), so locate payloads by exact name with find.
+          cp "$(find ./artifacts/windows -name "TruCalenZer_${VERSION}_x64-setup.exe" | head -1)" ./signed/
+          cp "$(find ./artifacts/windows -name "TruCalenZer_Machine_Agent_${VERSION}_x64-setup.exe" | head -1)" ./signed/
+          # macOS DMG is the manual first-install download; the .app.tar.gz
+          # is the bundle the Tauri updater actually installs.
+          cp "$(find ./artifacts/macos -name "TruCalenZer_${VERSION}_aarch64.dmg" | head -1)" ./signed/
+          cp "$(find ./artifacts/macos -name "TruCalenZer.app.tar.gz" | head -1)" "./signed/TruCalenZer_${VERSION}_aarch64.app.tar.gz"
+          python3 ./torgy/scripts/test_generate_latest_json.py
           # Write keys to temp files (0600)
           umask 077
           echo "$TAURI_SIGNING_PRIVATE_KEY" > /tmp/updater-key
@@ -128,7 +126,7 @@ jobs:
           open('/tmp/updater-key.pub','w').write(pub)
           "
           # Sign each binary; .sig files sit alongside
-          for f in ./signed/*.exe ./signed/*.dmg; do
+          for f in ./signed/*.exe ./signed/*.app.tar.gz; do
             [ -e "$f" ] || continue
             python3 ./torgy/scripts/sign-tauri-update.py "$f" \
               --private-key /tmp/updater-key \

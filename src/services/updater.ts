@@ -1,4 +1,5 @@
 import { getVersion } from '@tauri-apps/api/app';
+import { invoke } from '@tauri-apps/api/core';
 import type { Update } from '@tauri-apps/plugin-updater';
 
 export interface AppUpdateStatus {
@@ -70,9 +71,13 @@ export async function installAvailableUpdate(onProgress?: (message: string) => v
       if (total) onProgress?.(`Downloading update… ${Math.min(100, Math.round((downloaded / total) * 100))}%`);
       return;
     }
-    if (event.event === 'Finished') onProgress?.('Download complete. Starting the verified installer…');
+    if (event.event === 'Finished') onProgress?.('Download complete. Installing the verified update…');
   });
 
-  // On Windows Tauri exits this app after launching the updater installer.
   pendingUpdate = null;
+  // Windows exits into its installer; macOS/Linux replace the bundle in
+  // place and need an explicit relaunch to run the new version. The Rust
+  // command is a no-op on Windows and restarts the app elsewhere.
+  onProgress?.('Update installed. Restarting TruCalenZer…');
+  await invoke('restart_app');
 }

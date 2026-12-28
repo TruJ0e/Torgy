@@ -1,7 +1,8 @@
 name: sign-release
 
 # Manual-release signing: download installer artifacts from given runs,
-# sign the Windows installers with the updater secret (never leaves CI),
+# sign the Windows installer and macOS updater tarball with the updater
+# secret (never leaves CI),
 # and upload only the .sig files + latest.json as an artifact.
 # Used while RELEASE_PAT is absent so the tag release workflow cannot publish.
 
@@ -15,8 +16,13 @@ on:
         description: 'windows-installer run id'
         required: true
       macos_run_id:
-        description: 'macos-installer run id'
-        required: true
+        description: 'macos-installer run id (blank when macos_tarball_url is used)'
+        required: false
+        default: ''
+      macos_tarball_url:
+        description: 'Direct URL of TruCalenZer.app.tar.gz (local Mac build fallback)'
+        required: false
+        default: ''
 
 permissions:
   contents: read
@@ -32,9 +38,17 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh run download "${{ inputs.windows_run_id }}" --name torgy-windows-update --dir ./artifacts/windows
-          gh run download "${{ inputs.macos_run_id }}" --name trucalenzer-macos-update --dir ./artifacts/macos
+          mkdir -p ./artifacts/macos
+          if [ -n "${{ inputs.macos_run_id }}" ]; then
+            gh run download "${{ inputs.macos_run_id }}" --name trucalenzer-macos-update --dir ./artifacts/macos
+          elif [ -n "${{ inputs.macos_tarball_url }}" ]; then
+            curl -L --fail -o ./artifacts/macos/TruCalenZer.app.tar.gz "${{ inputs.macos_tarball_url }}"
+          else
+            echo "::error::Provide macos_run_id or macos_tarball_url"
+            exit 1
+          fi
           find ./artifacts -type f | sort
-      - name: Sign Windows installers
+      - name: Sign updater artifacts
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
         run: |
@@ -43,7 +57,10 @@ jobs:
           VERSION="${{ inputs.version }}"
           cp "$(find ./artifacts/windows -name "TruCalenZer_${VERSION}_x64-setup.exe" | head -1)" ./signed/
           cp "$(find ./artifacts/windows -name "TruCalenZer_Machine_Agent_${VERSION}_x64-setup.exe" | head -1)" ./signed/
-          cp "$(find ./artifacts/macos -name "TruCalenZer_${VERSION}_aarch64.dmg" | head -1)" ./signed/
+          DMG="$(find ./artifacts/macos -name "TruCalenZer_${VERSION}_aarch64.dmg" | head -1)"
+          if [ -n "$DMG" ]; then cp "$DMG" ./signed/; fi
+          cp "$(find ./artifacts/macos -name "TruCalenZer.app.tar.gz" | head -1)" "./signed/TruCalenZer_${VERSION}_aarch64.app.tar.gz"
+          python3 ./scripts/test_generate_latest_json.py
           umask 077
           echo "$TAURI_SIGNING_PRIVATE_KEY" > /tmp/updater-key
           python3 -c "
@@ -52,11 +69,12 @@ jobs:
           pub = conf['plugins']['updater']['pubkey']
           open('/tmp/updater-key.pub','w').write(pub)
           "
-          for f in ./signed/*.exe; do
+          for f in ./signed/*.exe ./signed/*.app.tar.gz; do
             python3 ./scripts/sign-tauri-update.py "$f" --private-key /tmp/updater-key --public-key /tmp/updater-key.pub
           done
           shred -u /tmp/updater-key /tmp/updater-key.pub 2>/dev/null || rm -f /tmp/updater-key /tmp/updater-key.pub
           python3 ./scripts/generate-latest-json.py "$VERSION" ./signed > ./signed/latest.json
+          python3 -c "import json; p=json.load(open('./signed/latest.json'))['platforms']; assert set(p)=={'windows-x86_64','darwin-aarch64'}, p.keys()"
           cat ./signed/latest.json
           sha256sum ./signed/*
       - name: Upload signatures
@@ -65,6 +83,7 @@ jobs:
           name: trucalenzer-signatures
           path: |
             signed/*.sig
+            signed/*.app.tar.gz
             signed/latest.json
           if-no-files-found: error
           retention-days: 14
