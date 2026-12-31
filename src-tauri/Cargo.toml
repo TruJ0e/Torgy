@@ -24,7 +24,7 @@ path = "src/bin/trucalenzer-copilot.rs"
 
 [build-dependencies]
 tauri-build = { version = "2.6.1", features = [] }
-ico = "0.5"
+ico = "0.6"
 
 [dependencies]
 tauri = { version = "2.11.1", features = [] }
